@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Runtime.InteropServices;
 
 using Microsoft.Xna.Framework;
@@ -238,7 +239,7 @@ namespace ComposableUi
                 }
             }
             _lines.Add(new RichTextLine(newLength, _currentLine.WhitespaceCount,
-                isJustifiable, Vector2.Zero, Vector2.Zero));
+                isJustifiable, Vector2.Zero, Vector2.Zero, 0));
 
             _currentLine.Length -= length;
             _currentLine.WhitespaceCount = 0;
@@ -305,12 +306,11 @@ namespace ComposableUi
                         Position = position
                     };
 
-                    var hasWidthOnly = character.TokenType is TokenType.Whitespace or TokenType.LineBreak;
-                    if (hasWidthOnly)
+                    if (character.HasWidthOnly)
                     {
                         minLineGeometricPosition.X = MathF.Min(minLineGeometricPosition.X, offset.X);
                         maxLineGeometricPosition.X = MathF.Max(maxLineGeometricPosition.X, 
-                            offset.X + glyph.Width + glyph.RightSideBearing + wordSpacing);
+                            offset.X + glyph.WidthIncludingBearings + wordSpacing);
                     }
                     else
                     {
@@ -332,7 +332,8 @@ namespace ComposableUi
                 _lines[i] = line with
                 {
                     TypographicSize = maxLineTypographicPosition - minLineTypographicPosition,
-                    GeometricSize = maxLineGeometricPosition - minLineGeometricPosition
+                    GeometricSize = maxLineGeometricPosition - minLineGeometricPosition,
+                    WordSpacing = wordSpacing
                 };
             }
 
@@ -357,8 +358,9 @@ namespace ComposableUi
             };
 
             var characterIndex = 0;
-            foreach (var line in _lines)
+            for (int i = 0; i < _lines.Count; i++)
             {
+                RichTextLine line = _lines[i];
                 var lineWidth = _currentOptions.HorizontalAlignmentBoundsMode is TextBoundsMode.Typographic
                     ? line.TypographicSize.X
                     : line.GeometricSize.X;
@@ -387,7 +389,15 @@ namespace ComposableUi
                     ? (_currentOptions.Size.X - lineWidth) / line.WhitespaceCount
                     : 0;
 
-                for (var i = 0; i < line.Length; i++, characterIndex++)
+                if (isJustified)
+                {
+                    _lines[i] = line with
+                    {
+                        WordSpacing = line.WordSpacing + additionalWhitespaceWidth
+                    };
+                }
+
+                for (var j = 0; j < line.Length; j++, characterIndex++)
                 {
                     var character = _characters[characterIndex];
 

@@ -354,6 +354,8 @@ namespace ComposableUi
                         Location = (character.Position + position).ToPoint(),
                         Size = character.Glyph.BoundsInTexture.Size
                     };
+                    if (character.HasWidthOnly)
+                        destinationRectangle.Width = (int)(character.Glyph.WidthIncludingBearings + line.WordSpacing);
 
                     var index = _tokens[character.TokenIndex].StartIndex;
                     var isSelected = index >= SelectionStart
