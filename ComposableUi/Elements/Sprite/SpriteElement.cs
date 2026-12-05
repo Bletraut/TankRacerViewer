@@ -58,7 +58,7 @@ namespace ComposableUi
             return _currentSprite.SourceRectangle.Size.ToVector2() * _currentSprite.Scale;
         }
 
-        void IDrawableElement.Draw(IUiRenderer renderer)
+        void IDrawableElement.Draw(GameTime gameTime, IUiRenderer renderer)
         {
             if (_currentSprite is not null)
             {

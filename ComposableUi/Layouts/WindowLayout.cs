@@ -129,9 +129,9 @@ namespace ComposableUi
         {
             if (_windows.Remove(window))
             {
-                window.TabPointerDown -= OnTabPointerDown;
-                window.TabPointerUp -= OnTabPointerUp;
+                window.TabPointerDragStarted -= OnTabPointerDragStarted;
                 window.TabPointerDrag -= OnTabPointerDrag;
+                window.TabPointerDragFinished += OnTabPointerDragFinished;
                 window.TabPreviewShown -= OnTabPreviewShown;
                 window.TabPreviewHidden -= OnTabPreviewHidden;
                 window.SplitPreviewShown -= OnSplitPreviewShown;
@@ -152,9 +152,9 @@ namespace ComposableUi
 
             if (_windows.Add(window))
             {
-                window.TabPointerDown += OnTabPointerDown;
-                window.TabPointerUp += OnTabPointerUp;
+                window.TabPointerDragStarted += OnTabPointerDragStarted;
                 window.TabPointerDrag += OnTabPointerDrag;
+                window.TabPointerDragFinished += OnTabPointerDragFinished;
                 window.TabPreviewShown += OnTabPreviewShown;
                 window.TabPreviewHidden += OnTabPreviewHidden;
                 window.SplitPreviewShown += OnSplitPreviewShown;
@@ -254,7 +254,7 @@ namespace ComposableUi
                 _floatLayout.AddChild(window);
         }
 
-        private void OnTabPointerDown(WindowElement window, PointerEvent pointerEvent)
+        private void OnTabPointerDragStarted(WindowElement window, PointerDragEvent pointerEvent)
         {
             _currentWindow = window;
 
@@ -262,20 +262,14 @@ namespace ComposableUi
             PrepareEmbeddedPreviewWindow(_currentWindow);
             PrepareFloatPreviewTab(_currentWindow.Tab);
 
-            ShowFloatPreviewTab();
-        }
-
-        private void OnTabPointerUp(WindowElement window, PointerEvent pointerEvent)
-        {
-            HideFloatPreviewWindow();
-            HideEmbeddedPreviewWindow();
-            HideFloatPreviewTab();
-
-            if (_isEmbeddedPreviewShown)
-                EmbedWindow(_currentWindow);
-            HideEmbedPreviewArea();
-
-            _currentWindow = null;
+            if (window.IsPointerOverTabPreviewInputArea)
+            {
+                ShowFloatPreviewTab();
+            }
+            else
+            {
+                ShowFloatPreviewWindow();
+            }
         }
 
         private void OnTabPointerDrag(WindowElement window, PointerDragEvent pointerEvent)
@@ -288,6 +282,19 @@ namespace ComposableUi
             RefreshFloatPreviewTabPosition();
 
             ShowEmbedPreviewAreaIfPossible();
+        }
+
+        private void OnTabPointerDragFinished(WindowElement window, PointerEvent pointerEvent)
+        {
+            HideFloatPreviewWindow();
+            HideEmbeddedPreviewWindow();
+            HideFloatPreviewTab();
+
+            if (_isEmbeddedPreviewShown)
+                EmbedWindow(_currentWindow);
+            HideEmbedPreviewArea();
+
+            _currentWindow = null;
         }
 
         private void OnTabPreviewShown(WindowElement window)

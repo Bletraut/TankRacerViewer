@@ -1,5 +1,4 @@
 ﻿using System;
-using System.Diagnostics;
 using System.Text;
 
 using Microsoft.Xna.Framework;
@@ -37,13 +36,15 @@ namespace ComposableUi
         public RichTextElement TextElement { get; }
         public RichTextElement PlaceholderTextElement { get; }
 
+        public CaretElement CaretElement { get; }
+
         private readonly Element _textInputBoundsElement;
         private readonly PointerInputHandlerElement _pointerInputHandler;
 
         private readonly StringBuilder _stringBuilder = new();
 
         private int _selectionAnchorIndex;
-        private int _selectedFocusIndex;
+        private int _selectionFocusIndex;
 
         private bool _isTextInputBoundsActive;
 
@@ -61,6 +62,8 @@ namespace ComposableUi
                 sizeToTextHeight: true
             );
 
+            CaretElement = new CaretElement();
+
             ScrollView = new ScrollViewElement(
                 expandingContentWidthMode: ScrollViewElement.ExpandingMode.FillParent,
                 content: new RowLayout(
@@ -71,7 +74,11 @@ namespace ComposableUi
                     sizeCrossAxisToContent: true,
                     expandChildrenMainAxis: true,
                     children: [
-                        TextElement
+                        TextElement,
+                        new LayoutElement(
+                            ignoreLayout: true,
+                            innerElement: CaretElement
+                        )
                     ]
                 )
             );
@@ -118,8 +125,8 @@ namespace ComposableUi
 
         private void RefreshTextSelection()
         {
-            var min = Math.Min(_selectionAnchorIndex, _selectedFocusIndex);
-            var max = Math.Max(_selectionAnchorIndex, _selectedFocusIndex);
+            var min = Math.Min(_selectionAnchorIndex, _selectionFocusIndex);
+            var max = Math.Max(_selectionAnchorIndex, _selectionFocusIndex);
 
             TextElement.SelectionStart = min;
             TextElement.SelectionLength = max - min;
@@ -136,7 +143,20 @@ namespace ComposableUi
             {
                 if (_isTextInputBoundsActive)
                 {
-                    _selectedFocusIndex = TextElement.FindNearestTextIndexUnderPoint(pointerEvent.Position);
+                    var (characterIndex, isTrailingAtEndOfLine) = TextElement.FindNearestCharacterIndex(pointerEvent.Position);
+
+                    var tokens = TextElement.Tokens;
+                    var characters = TextElement.Characters;
+
+                    var character = characters[characterIndex];
+
+                    var tokenIndex = character.TokenIndex;
+                    if (isTrailingAtEndOfLine)
+                        tokenIndex++;
+
+                    _selectionFocusIndex = tokenIndex < tokens.Count
+                        ? tokens[tokenIndex].StartIndex
+                        : _stringBuilder.Length;
 
                     RefreshTextSelection();
                 }
@@ -164,8 +184,29 @@ namespace ComposableUi
 
             _isTextInputBoundsActive = true;
 
-            _selectionAnchorIndex = TextElement.FindNearestTextIndexUnderPoint(pointerEvent.Position);
-            _selectedFocusIndex = _selectionAnchorIndex;
+            var (characterIndex, isTrailingAtEndOfLine) = TextElement.FindNearestCharacterIndex(pointerEvent.Position);
+
+            var tokens = TextElement.Tokens;
+            var characters = TextElement.Characters;
+
+            var character = characters[characterIndex];
+            var position = character.Position - character.Glyph.Cropping.Location.ToVector2();
+
+            var tokenIndex = character.TokenIndex;
+            var shouldMoveToTrailingPosition = character.TokenType is not TokenType.LineBreak
+                && isTrailingAtEndOfLine;
+            if (shouldMoveToTrailingPosition)
+            {
+                tokenIndex++;
+                position.X += character.Width;
+            }
+
+            CaretElement.Position = TextElement.Position - TextElement.PivotOffset + position;
+
+            _selectionAnchorIndex = tokenIndex < tokens.Count
+                ? tokens[tokenIndex].StartIndex
+                : _stringBuilder.Length;
+            _selectionFocusIndex = _selectionAnchorIndex;
 
             RefreshTextSelection();
         }
@@ -196,7 +237,7 @@ namespace ComposableUi
             if (!_pointerInputHandler.IsFocused)
                 return;
 
-            _stringBuilder.Append(text);
+            _stringBuilder.Insert(_selectionAnchorIndex, text);
 
             TextElement.Text = _stringBuilder.ToString();
         }

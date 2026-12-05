@@ -30,6 +30,8 @@ namespace ComposableUi
         public static readonly Vector2 DefaultButtonsPaddings = new(6, 6);
 
         // Properties.
+        internal bool IsPointerOverTabPreviewInputArea { get; private set; }
+
         public Element Header { get; }
         public PointerInputHandlerElement DragHandle { get; }
         public TabElement Tab { get; }
@@ -54,7 +56,9 @@ namespace ComposableUi
         // Events.
         public event ElementEventHandler<WindowElement, PointerEvent> TabPointerDown;
         public event ElementEventHandler<WindowElement, PointerEvent> TabPointerUp;
+        public event ElementEventHandler<WindowElement, PointerDragEvent> TabPointerDragStarted;
         public event ElementEventHandler<WindowElement, PointerDragEvent> TabPointerDrag;
+        public event ElementEventHandler<WindowElement, PointerEvent> TabPointerDragFinished;
         public event ElementEventHandler<WindowElement> TabPreviewShown;
         public event ElementEventHandler<WindowElement> TabPreviewHidden;
         public event ElementEventHandler<WindowElement> SplitPreviewShown;
@@ -77,7 +81,7 @@ namespace ComposableUi
         private readonly PointerInputHandlerElement _innerResizeHandle;
 
         private bool _isDragStarted;
-        private Vector2 _dragOffset;
+        private Vector2 _tabDragOffset;
         private Vector2 _dragDeltaAccumulator;
 
         private int _currentTabIndex = EmptyTabIndex;

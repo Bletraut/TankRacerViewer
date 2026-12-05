@@ -1,6 +1,5 @@
 ﻿using System;
 using System.Collections.Generic;
-using System.Diagnostics;
 using System.Runtime.InteropServices;
 
 using Microsoft.Xna.Framework;
@@ -10,6 +9,8 @@ namespace ComposableUi
 {
     internal sealed class RichTextLayout
     {
+        private const float DefaultLineBreakWidth = 5;
+
         // Static.
         private static readonly Dictionary<SpriteFont, Dictionary<char, SpriteFont.Glyph>> _glyphCache = [];
 
@@ -143,6 +144,7 @@ namespace ComposableUi
                             TokenIndex = i,
                             TokenType = token.TokenType,
                             Position = Vector2.Zero,
+                            Width = 0,
                             FontTexture = spriteFont.Texture,
                             Glyph = glyph,
                         });
@@ -169,6 +171,7 @@ namespace ComposableUi
                             TokenIndex = i,
                             TokenType = token.TokenType,
                             Position = Vector2.Zero,
+                            Width = 0,
                             FontTexture = spriteFont.Texture,
                             Glyph = default,
                         });
@@ -239,7 +242,7 @@ namespace ComposableUi
                 }
             }
             _lines.Add(new RichTextLine(newLength, _currentLine.WhitespaceCount,
-                isJustifiable, Vector2.Zero, Vector2.Zero, 0));
+                isJustifiable, Vector2.Zero, Vector2.Zero));
 
             _currentLine.Length -= length;
             _currentLine.WhitespaceCount = 0;
@@ -306,7 +309,8 @@ namespace ComposableUi
                         Position = position
                     };
 
-                    if (character.HasWidthOnly)
+                    var hasWidthOnly = character.TokenType is TokenType.Whitespace or TokenType.LineBreak;
+                    if (hasWidthOnly)
                     {
                         minLineGeometricPosition.X = MathF.Min(minLineGeometricPosition.X, offset.X);
                         maxLineGeometricPosition.X = MathF.Max(maxLineGeometricPosition.X, 
@@ -332,8 +336,7 @@ namespace ComposableUi
                 _lines[i] = line with
                 {
                     TypographicSize = maxLineTypographicPosition - minLineTypographicPosition,
-                    GeometricSize = maxLineGeometricPosition - minLineGeometricPosition,
-                    WordSpacing = wordSpacing
+                    GeometricSize = maxLineGeometricPosition - minLineGeometricPosition
                 };
             }
 
@@ -389,22 +392,22 @@ namespace ComposableUi
                     ? (_currentOptions.Size.X - lineWidth) / line.WhitespaceCount
                     : 0;
 
-                if (isJustified)
-                {
-                    _lines[i] = line with
-                    {
-                        WordSpacing = line.WordSpacing + additionalWhitespaceWidth
-                    };
-                }
-
                 for (var j = 0; j < line.Length; j++, characterIndex++)
                 {
                     var character = _characters[characterIndex];
 
                     var position = character.Position + offset;
+                    var width = character.TokenType switch
+                    {
+                        TokenType.Whitespace => character.Glyph.WidthIncludingBearings + additionalWhitespaceWidth,
+                        TokenType.LineBreak => DefaultLineBreakWidth,
+                        _ => character.Glyph.BoundsInTexture.Width
+                    };
+
                     _characters[characterIndex] = character with
                     {
-                        Position = position
+                        Position = position,
+                        Width = width
                     };
 
                     var addAdditionWhitespaceWidth = isJustified

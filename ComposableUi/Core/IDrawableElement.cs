@@ -1,7 +1,9 @@
-﻿namespace ComposableUi
+﻿using Microsoft.Xna.Framework;
+
+namespace ComposableUi
 {
     public interface IDrawableElement
     {
-        public void Draw(IUiRenderer renderer);
+        public void Draw(GameTime gameTime, IUiRenderer renderer);
     }
 }

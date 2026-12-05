@@ -172,7 +172,7 @@ namespace ComposableUi
             UiRenderer.Begin();
 
             foreach (var element in _renderQueue)
-                element.Draw(UiRenderer);
+                element.Draw(gameTime, UiRenderer);
 
             UiRenderer.End();
         }
@@ -188,8 +188,12 @@ namespace ComposableUi
             _lastPointerPosition = _currentPointerPosition;
             _currentPointerPosition = PointerInputProvider.PointerPosition;
 
+            var isPointerPositionChanged = _lastPointerPosition != _currentPointerPosition;
+
             var isPrimaryButtonPressed = PointerInputProvider.IsPrimaryButtonPressed;
             var isSecondaryButtonPressed = PointerInputProvider.IsSecondaryButtonPressed;
+
+            var isDragging = isPointerPositionChanged && isPrimaryButtonPressed;
 
             var isAnyButtonDown = PointerInputProvider.IsPrimaryButtonDown
                 || PointerInputProvider.IsSecondaryButtonDown;
@@ -248,7 +252,8 @@ namespace ComposableUi
                     if (isPointerEnter)
                         handler.OnPointerEnter(pointerEvent);
 
-                    handler.OnPointerMove(pointerEvent);
+                    if (isPointerPositionChanged)
+                        handler.OnPointerMove(pointerEvent);
 
                     if (PointerInputProvider.IsPrimaryButtonDown)
                     {
@@ -269,7 +274,7 @@ namespace ComposableUi
                             handler.OnPointerClick(pointerEvent);
                         }
                     }
-                    if (isPrimaryButtonPressed)
+                    if (isDragging)
                     {
                         if (_primaryButtonPressedHandlers.Contains(handler))
                             handler.OnPointerDrag(pointerDragEvent);
@@ -302,7 +307,7 @@ namespace ComposableUi
                     handler.OnPointerLeave(pointerEvent);
                 }
 
-                if (isPrimaryButtonPressed)
+                if (isDragging)
                 {
                     if (_primaryButtonPressedHandlers.Contains(handler))
                         handler.OnPointerDrag(pointerDragEvent);

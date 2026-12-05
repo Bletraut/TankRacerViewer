@@ -60,12 +60,8 @@ namespace ComposableUi
             IsTabPressed = true;
             _isDragStarted = false;
 
-            _dragOffset = CalculateTabOffset();
+            _tabDragOffset = CalculateTabOffset();
             _dragDeltaAccumulator = Vector2.Zero;
-
-            Tab.InnerElement.IsEnabled = false;
-
-            _composableWindowsSolver?.SetSource(this);
 
             TabPointerDown?.Invoke(this, pointerEvent);
 
@@ -82,11 +78,13 @@ namespace ComposableUi
 
             Tab.InnerElement.IsEnabled = true;
 
-            if (_composableWindowsSolver is not null)
+            var canDock = _isDragStarted
+                && _composableWindowsSolver is not null;
+            if (canDock)
             {
                 if (!_composableWindowsSolver.TryDock())
                 {
-                    _dragDeltaAccumulator += _dragOffset;
+                    _dragDeltaAccumulator += _tabDragOffset;
                     if (Container is not null)
                     {
                         Undock(this, Position + _dragDeltaAccumulator);
@@ -107,6 +105,9 @@ namespace ComposableUi
             }
 
             TabPointerUp?.Invoke(this, pointerEvent);
+
+            if (_isDragStarted)
+                TabPointerDragFinished?.Invoke(this, pointerEvent);
         }
 
         private void OnTabButtonPointerDrag(PointerInputHandlerElement sender,
@@ -120,11 +121,29 @@ namespace ComposableUi
 
             if (!_isDragStarted)
             {
-                _isDragStarted = MathF.Abs(_dragDeltaAccumulator.X) + MathF.Abs(_dragDeltaAccumulator.Y) >= DefaultDragThreshold;
+                _isDragStarted = MathF.Abs(_dragDeltaAccumulator.X) >= DefaultDragThreshold
+                    || MathF.Abs(_dragDeltaAccumulator.Y) >= DefaultDragThreshold;
                 if (!_isDragStarted)
                     return;
 
-                _dragDeltaAccumulator = deltaVector;
+                _dragDeltaAccumulator -= Vector2.Clamp(_dragDeltaAccumulator,
+                    new Vector2(-DefaultDragThreshold), new Vector2(DefaultDragThreshold));
+                deltaVector = _dragDeltaAccumulator;
+
+                Tab.RecalculateAndApplyPointerDownNormalizedPosition(pointerEvent.Position - deltaVector.ToPoint());
+
+                Tab.InnerElement.IsEnabled = false;
+                _composableWindowsSolver?.SetSource(this);
+
+                TabPointerDragStarted?.Invoke(this, pointerEvent);
+
+                var shouldShowTabPreview = _composableWindowsSolver is not null
+                    && IsPointerOverTabPreviewInputArea;
+                if (shouldShowTabPreview)
+                {
+                    ShowTabPreview(this, pointerEvent.Position);
+                    _composableWindowsSolver.SetTabTarget(this);
+                }
             }
 
             if (ConstrainToParent)
@@ -133,29 +152,31 @@ namespace ComposableUi
                 if (root.Parent is not null)
                 {
                     var boundingRectangle = BoundingRectangle;
-                    boundingRectangle.Location += (_dragDeltaAccumulator + _dragOffset).ToPoint();
+                    boundingRectangle.Location += (_dragDeltaAccumulator + _tabDragOffset).ToPoint();
 
                     var tabBoundingRectangle = new Rectangle()
                     {
-                        Location = boundingRectangle.Location,
+                        Location = boundingRectangle.Location - deltaVector.ToPoint(),
                         Size = Tab.Size.ToPoint()
                     };
 
                     _dragDeltaAccumulator -= deltaVector;
 
                     var fixedDragDelta = Tab.CalculateFixedDragDelta(tabBoundingRectangle,
-                        pointerEvent.Delta, pointerEvent.Position);
+                        deltaVector.ToPoint(), pointerEvent.Position);
                     if (fixedDragDelta == Point.Zero)
                         return;
 
                     var constrainedDelta = CalculateOffsetToConstrainToParent(boundingRectangle,
                         root.Parent.BoundingRectangle) + fixedDragDelta;
-                    _dragDeltaAccumulator += constrainedDelta.ToVector2();
-
-                    pointerEvent = new PointerDragEvent(pointerEvent.Pointer, pointerEvent.Position,
-                        pointerEvent.IsPrimaryButtonPressed, pointerEvent.IsSecondaryButtonPressed, constrainedDelta);
+                    deltaVector = constrainedDelta.ToVector2();
+                    _dragDeltaAccumulator += deltaVector;
                 }
             }
+
+            pointerEvent = new PointerDragEvent(pointerEvent.Pointer, pointerEvent.Position,
+                pointerEvent.IsPrimaryButtonPressed, pointerEvent.IsSecondaryButtonPressed,
+                deltaVector.ToPoint());
 
             TabPointerDrag?.Invoke(this, pointerEvent);
         }
@@ -166,6 +187,8 @@ namespace ComposableUi
         {
             if (IsMaximized)
                 return;
+
+            IsPointerOverTabPreviewInputArea = true;
 
             if (_composableWindowsSolver is null)
                 return;
@@ -181,6 +204,8 @@ namespace ComposableUi
         private void OnTabPreviewInputAreaPointerLeave(PointerInputHandlerElement sender,
             PointerEvent pointerEvent)
         {
+            IsPointerOverTabPreviewInputArea = false;
+
             _composableWindowsSolver?.ClearTabTarget(this);
             HideTabPreviewIfPossible();
         }

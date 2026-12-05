@@ -48,7 +48,7 @@ namespace TankRacerViewer.Core
             return base.CalculatePreferredSize(exactWidth, exactHeight);
         }
 
-        void IDrawableElement.Draw(IUiRenderer renderer)
+        void IDrawableElement.Draw(GameTime gameTime, IUiRenderer renderer)
         {
             var spriteFont = SpriteFont ?? Context?.Theme.DefaultSpriteFont;
             if (spriteFont is null)

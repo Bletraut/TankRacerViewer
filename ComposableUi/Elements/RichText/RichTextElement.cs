@@ -1,6 +1,5 @@
 ﻿using System;
 using System.Collections.Generic;
-using System.Diagnostics;
 
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
@@ -161,6 +160,9 @@ namespace ComposableUi
             }
         }
 
+        public ReadOnlySpan<RichTextCharacter> Characters => _textLayout.Characters;
+        public ReadOnlySpan<RichTextLine> Lines => _textLayout.Lines;
+
         private readonly List<RichTextToken> _tokens = [];
         private readonly IReadOnlyList<RichTextToken> _readOnlyTokens;
         public IReadOnlyList<RichTextToken> Tokens
@@ -239,10 +241,10 @@ namespace ComposableUi
             VerticalAlignmentBoundsMode = verticalAlignmentBoundsMode;
         }
 
-        public int FindNearestTextIndexUnderPoint(Point point)
+        public (int CharacterIndex, bool IsTrailingAtEndOfLine) FindNearestCharacterIndex(Point point)
         {
             if (_visibleLines.Count <= 0)
-                return 0;
+                return (0, false);
 
             var previousLineTop = int.MinValue;
             Line currentLine = _visibleLines[0];
@@ -270,20 +272,12 @@ namespace ComposableUi
                 var isPointWithinCharacter = point.X > previousCharacterCenter 
                     && point.X <= currentCharacter.Center;
                 if (isPointWithinCharacter)
-                {
-                    var tokenIndex = _textLayout.Characters[currentCharacter.Index].TokenIndex;
-                    return _tokens[tokenIndex].StartIndex;
-                }
+                    return (currentCharacter.Index, false);
 
                 previousCharacterCenter = currentCharacter.Center;
             }
 
-            var lastTokenIndex = _textLayout.Characters[currentCharacter.Index].TokenIndex + 1;
-            var textIndex = lastTokenIndex < _tokens.Count
-                ? _tokens[lastTokenIndex].StartIndex
-                : _text.Length;
-
-            return textIndex;
+            return (currentCharacter.Index, true);
         }
 
         private void TokenizeIfDirty()
@@ -352,10 +346,8 @@ namespace ComposableUi
                     var destinationRectangle = new Rectangle()
                     {
                         Location = (character.Position + position).ToPoint(),
-                        Size = character.Glyph.BoundsInTexture.Size
+                        Size = new Point((int)character.Width, character.Glyph.BoundsInTexture.Size.Y)
                     };
-                    if (character.HasWidthOnly)
-                        destinationRectangle.Width = (int)(character.Glyph.WidthIncludingBearings + line.WordSpacing);
 
                     var index = _tokens[character.TokenIndex].StartIndex;
                     var isSelected = index >= SelectionStart
@@ -474,7 +466,7 @@ namespace ComposableUi
                 MarkSpriteDrawCommandsDirty();
         }
 
-        void IDrawableElement.Draw(IUiRenderer renderer)
+        void IDrawableElement.Draw(GameTime gameTime, IUiRenderer renderer)
         {
             if (_currentSpriteFont is null)
                 return;

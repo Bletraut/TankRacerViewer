@@ -153,7 +153,7 @@ namespace ComposableUi
             };
         }
 
-        void IDrawableElement.Draw(IUiRenderer renderer)
+        void IDrawableElement.Draw(GameTime gameTime, IUiRenderer renderer)
         {
             RefreshVisualStateIfDirty();
 

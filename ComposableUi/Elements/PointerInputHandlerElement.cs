@@ -117,6 +117,14 @@ namespace ComposableUi
             };
         }
 
+        public void RecalculateAndApplyPointerDownNormalizedPosition(Point pointerPosition)
+        {
+            var boundingBox = BoundingRectangle;
+            var localPointerPosition = pointerPosition - boundingBox.Location;
+
+            _pointerDownNormalizedPosition = localPointerPosition.ToVector2() / Size;
+        }
+
         void IPointerInputHandler.OnScrollWheel(in PointerScrollEvent pointerEvent)
             => OnScrollWheel(pointerEvent);
 
@@ -174,12 +182,9 @@ namespace ComposableUi
 
         protected virtual void OnPointerDown(in PointerEvent pointerEvent)
         {
+            RecalculateAndApplyPointerDownNormalizedPosition(pointerEvent.Position);
+
             PointerDown?.Invoke((TSelf)this, pointerEvent);
-
-            var boundingBox = BoundingRectangle;
-            var localPointerPosition = pointerEvent.Position - new Point(boundingBox.Left, boundingBox.Top);
-
-            _pointerDownNormalizedPosition = localPointerPosition.ToVector2() / Size;
         }
         protected virtual void OnPointerUp(in PointerEvent pointerEvent)
             => PointerUp?.Invoke((TSelf)this, pointerEvent);

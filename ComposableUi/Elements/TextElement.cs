@@ -135,7 +135,7 @@ namespace ComposableUi
             Size = size;
         }
 
-        void IDrawableElement.Draw(IUiRenderer renderer)
+        void IDrawableElement.Draw(GameTime gameTime, IUiRenderer renderer)
         {
             if (_currentSpriteFont is null)
                 return;

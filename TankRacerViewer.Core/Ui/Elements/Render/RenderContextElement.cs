@@ -59,7 +59,7 @@ namespace TankRacerViewer.Core
         public override Vector2 CalculatePreferredSize(float? exactWidth, float? exactHeight)
             => Resolution.ToVector2();
 
-        void IDrawableElement.Draw(IUiRenderer renderer)
+        void IDrawableElement.Draw(GameTime gameTime, IUiRenderer renderer)
         {
             renderer.DrawSprite(_sprite, DrawMode.Simple,
                 BoundingRectangle, ClipMask, Color.White);
