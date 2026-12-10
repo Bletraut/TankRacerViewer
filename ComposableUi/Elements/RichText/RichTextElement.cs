@@ -241,10 +241,10 @@ namespace ComposableUi
             VerticalAlignmentBoundsMode = verticalAlignmentBoundsMode;
         }
 
-        public (int CharacterIndex, bool IsTrailingAtEndOfLine) FindNearestCharacterIndex(Point point)
+        public RichTextCharacterLocation FindNearestVisibleCharacterLocation(Point point)
         {
             if (_visibleLines.Count <= 0)
-                return (0, false);
+                return new RichTextCharacterLocation(0, false);
 
             var previousLineTop = int.MinValue;
             Line currentLine = _visibleLines[0];
@@ -272,12 +272,12 @@ namespace ComposableUi
                 var isPointWithinCharacter = point.X > previousCharacterCenter 
                     && point.X <= currentCharacter.Center;
                 if (isPointWithinCharacter)
-                    return (currentCharacter.Index, false);
+                    return new RichTextCharacterLocation(currentCharacter.Index, false);
 
                 previousCharacterCenter = currentCharacter.Center;
             }
 
-            return (currentCharacter.Index, true);
+            return new RichTextCharacterLocation(currentCharacter.Index, true);
         }
 
         private void TokenizeIfDirty()

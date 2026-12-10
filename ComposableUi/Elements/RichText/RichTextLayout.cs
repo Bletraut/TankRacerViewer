@@ -143,8 +143,6 @@ namespace ComposableUi
                         {
                             TokenIndex = i,
                             TokenType = token.TokenType,
-                            Position = Vector2.Zero,
-                            Width = 0,
                             FontTexture = spriteFont.Texture,
                             Glyph = glyph,
                         });
@@ -170,10 +168,7 @@ namespace ComposableUi
                         {
                             TokenIndex = i,
                             TokenType = token.TokenType,
-                            Position = Vector2.Zero,
-                            Width = 0,
-                            FontTexture = spriteFont.Texture,
-                            Glyph = default,
+                            FontTexture = spriteFont.Texture
                         });
                         _currentLine.Length++;
 
@@ -306,7 +301,8 @@ namespace ComposableUi
                     var position = glyph.Cropping.Location.ToVector2() + offset;
                     _characters[characterIndex] = character with
                     {
-                        Position = position
+                        Position = position,
+                        LineIndex = i
                     };
 
                     var hasWidthOnly = character.TokenType is TokenType.Whitespace or TokenType.LineBreak;

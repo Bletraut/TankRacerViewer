@@ -123,6 +123,25 @@ namespace ComposableUi
             pointer.SetCursor(cursor);
         }
 
+        private void RefreshCaretPositionAndSize(in RichTextCharacter character, bool isTrailing)
+        {
+            var position = character.Position - character.Glyph.Cropping.Location.ToVector2();
+            if (isTrailing)
+                position.X += character.Width;
+
+            CaretElement.Position = TextElement.Position - TextElement.PivotOffset + position;
+            CaretElement.Size = CaretElement.Size with
+            {
+                Y = TextElement.Lines[character.LineIndex].TypographicSize.Y
+            };
+        }
+
+        private void RefreshCaretVisibility()
+        {
+            var isVisible = _selectionAnchorIndex == _selectionFocusIndex;
+            CaretElement.IsEnabled = isVisible;
+        }
+
         private void RefreshTextSelection()
         {
             var min = Math.Min(_selectionAnchorIndex, _selectionFocusIndex);
@@ -130,6 +149,15 @@ namespace ComposableUi
 
             TextElement.SelectionStart = min;
             TextElement.SelectionLength = max - min;
+        }
+
+        private int TokenIndexToSelectionIndex(int index)
+        {
+            var tokens = TextElement.Tokens;
+
+            return index < tokens.Count
+                ? tokens[index].StartIndex
+                : _stringBuilder.Length;
         }
 
         void IKeyboardInputHandler.Handle(IKeyboardInputProvider keyboardInputProvider)
@@ -143,22 +171,19 @@ namespace ComposableUi
             {
                 if (_isTextInputBoundsActive)
                 {
-                    var (characterIndex, isTrailingAtEndOfLine) = TextElement.FindNearestCharacterIndex(pointerEvent.Position);
+                    var characterLocation = TextElement.FindNearestVisibleCharacterLocation(pointerEvent.Position);
 
-                    var tokens = TextElement.Tokens;
-                    var characters = TextElement.Characters;
-
-                    var character = characters[characterIndex];
+                    var character = TextElement.Characters[characterLocation.CharacterIndex];
 
                     var tokenIndex = character.TokenIndex;
-                    if (isTrailingAtEndOfLine)
+                    if (characterLocation.IsTrailingAtEndOfLine)
                         tokenIndex++;
 
-                    _selectionFocusIndex = tokenIndex < tokens.Count
-                        ? tokens[tokenIndex].StartIndex
-                        : _stringBuilder.Length;
+                    _selectionFocusIndex = TokenIndexToSelectionIndex(tokenIndex);
 
                     RefreshTextSelection();
+
+                    RefreshCaretVisibility();
                 }
 
                 return;
@@ -184,31 +209,23 @@ namespace ComposableUi
 
             _isTextInputBoundsActive = true;
 
-            var (characterIndex, isTrailingAtEndOfLine) = TextElement.FindNearestCharacterIndex(pointerEvent.Position);
+            var characterLocation = TextElement.FindNearestVisibleCharacterLocation(pointerEvent.Position);
 
-            var tokens = TextElement.Tokens;
-            var characters = TextElement.Characters;
-
-            var character = characters[characterIndex];
-            var position = character.Position - character.Glyph.Cropping.Location.ToVector2();
+            var character = TextElement.Characters[characterLocation.CharacterIndex];
 
             var tokenIndex = character.TokenIndex;
             var shouldMoveToTrailingPosition = character.TokenType is not TokenType.LineBreak
-                && isTrailingAtEndOfLine;
+                && characterLocation.IsTrailingAtEndOfLine;
             if (shouldMoveToTrailingPosition)
-            {
                 tokenIndex++;
-                position.X += character.Width;
-            }
 
-            CaretElement.Position = TextElement.Position - TextElement.PivotOffset + position;
-
-            _selectionAnchorIndex = tokenIndex < tokens.Count
-                ? tokens[tokenIndex].StartIndex
-                : _stringBuilder.Length;
+            _selectionAnchorIndex = TokenIndexToSelectionIndex(tokenIndex);
             _selectionFocusIndex = _selectionAnchorIndex;
 
             RefreshTextSelection();
+
+            RefreshCaretPositionAndSize(character, shouldMoveToTrailingPosition);
+            RefreshCaretVisibility();
         }
 
         private void OnPointerUp(PointerInputHandlerElement sender, PointerEvent arguments)
