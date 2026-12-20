@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Diagnostics;
 using System.Text;
 
 using Microsoft.Xna.Framework;
@@ -138,7 +139,9 @@ namespace ComposableUi
 
         private void RefreshCaretVisibility()
         {
-            var isVisible = _selectionAnchorIndex == _selectionFocusIndex;
+            var isVisible = _isTextInputBoundsActive
+                && _selectionAnchorIndex == _selectionFocusIndex;
+
             CaretElement.IsEnabled = isVisible;
         }
 
@@ -255,6 +258,8 @@ namespace ComposableUi
                 return;
 
             _stringBuilder.Insert(_selectionAnchorIndex, text);
+
+            _selectionAnchorIndex += text.Length;
 
             TextElement.Text = _stringBuilder.ToString();
         }

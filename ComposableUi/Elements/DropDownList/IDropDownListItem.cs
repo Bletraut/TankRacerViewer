@@ -1,4 +1,4 @@
-﻿namespace ComposableUi.Elements.DropDownList
+﻿namespace ComposableUi
 {
     public interface IDropDownListItem<TItem>
     {

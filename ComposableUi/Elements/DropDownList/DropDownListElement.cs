@@ -1,8 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
 
-using ComposableUi.Elements.DropDownList;
-
 using Microsoft.Xna.Framework;
 
 namespace ComposableUi
