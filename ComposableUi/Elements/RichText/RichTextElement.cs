@@ -1,5 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Diagnostics;
+using System.Reflection;
 
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
@@ -9,13 +11,13 @@ namespace ComposableUi
     public sealed class RichTextElement : Element,
         IDrawableElement
     {
-        private string _text;
+        private string _text = string.Empty;
         public string Text
         {
             get => _text;
             set
             {
-                if (SetAndChangeState(ref _text, value))
+                if (SetAndChangeState(ref _text, value ?? string.Empty))
                     OnTextChanged();
             }
         }
@@ -278,6 +280,39 @@ namespace ComposableUi
             }
 
             return new RichTextCharacterLocation(currentCharacter.Index, true);
+        }
+
+        public int FindNearestCharacterIndex(int tokenIndex)
+        {
+            var characters = _textLayout.Characters;
+
+            if (characters.Length <= 0)
+                return -1;
+
+            var start = 0;
+            var end = characters.Length;
+
+            var index = 0;
+            while (start < end)
+            {
+                var middle = Math.Max(1, (end - start) / 2);
+                index = start + middle - 1;
+
+                ref readonly var character = ref characters[index];
+                if (character.TokenIndex == tokenIndex)
+                    return index;
+
+                if (tokenIndex > character.TokenIndex)
+                {
+                    start += middle;
+                }
+                else
+                {
+                    end -= middle;
+                }
+            }
+
+            return index;
         }
 
         private void TokenizeIfDirty()

@@ -44,8 +44,13 @@ namespace ComposableUi
 
         private readonly StringBuilder _stringBuilder = new();
 
-        private int _selectionAnchorIndex;
-        private int _selectionFocusIndex;
+        private int _selectionAnchorOffset;
+        private int _selectionFocusOffset;
+
+        private int _caretTokenIndex;
+
+        private bool _isTextChanged;
+        private int _lastTokenCount;
 
         private bool _isTextInputBoundsActive;
 
@@ -140,27 +145,54 @@ namespace ComposableUi
         private void RefreshCaretVisibility()
         {
             var isVisible = _isTextInputBoundsActive
-                && _selectionAnchorIndex == _selectionFocusIndex;
+                && _selectionAnchorOffset == _selectionFocusOffset;
 
             CaretElement.IsEnabled = isVisible;
         }
 
         private void RefreshTextSelection()
         {
-            var min = Math.Min(_selectionAnchorIndex, _selectionFocusIndex);
-            var max = Math.Max(_selectionAnchorIndex, _selectionFocusIndex);
+            var min = Math.Min(_selectionAnchorOffset, _selectionFocusOffset);
+            var max = Math.Max(_selectionAnchorOffset, _selectionFocusOffset);
 
             TextElement.SelectionStart = min;
             TextElement.SelectionLength = max - min;
         }
 
-        private int TokenIndexToSelectionIndex(int index)
+        private int TokenIndexToTextOffset(int index)
         {
             var tokens = TextElement.Tokens;
 
             return index < tokens.Count
                 ? tokens[index].StartIndex
                 : _stringBuilder.Length;
+        }
+
+        public override void Rebuild(Vector2 size, bool excludeChildren)
+        {
+            base.Rebuild(size, excludeChildren);
+
+            if (excludeChildren)
+                return;
+
+            if (!_isTextChanged)
+                return;
+
+            _isTextChanged = false;
+
+            var tokenDelta = TextElement.Tokens.Count - _lastTokenCount;
+            _caretTokenIndex += tokenDelta;
+
+            var characterIndex = TextElement.FindNearestCharacterIndex(_caretTokenIndex);
+            if (characterIndex < 0)
+                return;
+
+            var characters = TextElement.Characters;
+
+            var isLast = characterIndex == characters.Length - 1;
+            ref readonly var character = ref characters[characterIndex];
+
+            RefreshCaretPositionAndSize(character, isLast);
         }
 
         void IKeyboardInputHandler.Handle(IKeyboardInputProvider keyboardInputProvider)
@@ -182,7 +214,7 @@ namespace ComposableUi
                     if (characterLocation.IsTrailingAtEndOfLine)
                         tokenIndex++;
 
-                    _selectionFocusIndex = TokenIndexToSelectionIndex(tokenIndex);
+                    _selectionFocusOffset = TokenIndexToTextOffset(tokenIndex);
 
                     RefreshTextSelection();
 
@@ -214,7 +246,7 @@ namespace ComposableUi
 
             var characterLocation = TextElement.FindNearestVisibleCharacterLocation(pointerEvent.Position);
 
-            var character = TextElement.Characters[characterLocation.CharacterIndex];
+            ref readonly var character = ref TextElement.Characters[characterLocation.CharacterIndex];
 
             var tokenIndex = character.TokenIndex;
             var shouldMoveToTrailingPosition = character.TokenType is not TokenType.LineBreak
@@ -222,8 +254,10 @@ namespace ComposableUi
             if (shouldMoveToTrailingPosition)
                 tokenIndex++;
 
-            _selectionAnchorIndex = TokenIndexToSelectionIndex(tokenIndex);
-            _selectionFocusIndex = _selectionAnchorIndex;
+            _caretTokenIndex = tokenIndex;
+
+            _selectionAnchorOffset = TokenIndexToTextOffset(_caretTokenIndex);
+            _selectionFocusOffset = _selectionAnchorOffset;
 
             RefreshTextSelection();
 
@@ -257,9 +291,13 @@ namespace ComposableUi
             if (!_pointerInputHandler.IsFocused)
                 return;
 
-            _stringBuilder.Insert(_selectionAnchorIndex, text);
+            if (!_isTextChanged)
+            {
+                _isTextChanged = true;
+                _lastTokenCount = TextElement.Tokens.Count;
+            }
 
-            _selectionAnchorIndex += text.Length;
+            _stringBuilder.Insert(TokenIndexToTextOffset(_caretTokenIndex), text);
 
             TextElement.Text = _stringBuilder.ToString();
         }
