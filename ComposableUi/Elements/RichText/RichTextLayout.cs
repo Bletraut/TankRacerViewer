@@ -48,6 +48,12 @@ namespace ComposableUi
 
             _currentOptions = options;
 
+            TypographicSize = Vector2.Zero;
+            GeometricSize = Vector2.Zero;
+
+            if (_currentOptions.Text.Length <= 0)
+                return true;
+
             var spriteFont = _currentOptions.SpriteFont;
             if (spriteFont is null)
                 return false;
@@ -179,6 +185,22 @@ namespace ComposableUi
                 }
             }
             AddNewLine(_currentLine.Length, false);
+
+            var shouldAddNextLine = _currentOptions.Multiline
+                && _characters.Count > 0
+                && _characters[^1].TokenType is TokenType.LineBreak;
+            if (shouldAddNextLine)
+            {
+                _characters.Add(new RichTextCharacter()
+                {
+                    TokenIndex = tokens.Count - 1,
+                    TokenType = TokenType.Symbol,
+                    FontTexture = spriteFont.Texture
+                });
+                _currentLine.Length++;
+
+                AddNewLine(_currentLine.Length, false);
+            }
 
             CalculateLineMetricsAndCharacterPositions();
 
@@ -336,8 +358,8 @@ namespace ComposableUi
                 };
             }
 
-            TypographicSize = _maxTypographicPosition - _minTypographicPosition;
-            GeometricSize = _maxGeometricPosition - _minGeometricPosition;
+            TypographicSize = Vector2.Max(Vector2.Zero, _maxTypographicPosition - _minTypographicPosition);
+            GeometricSize = Vector2.Max(Vector2.Zero, _maxGeometricPosition - _minGeometricPosition);
         }
 
         private void ApplyAlignment()

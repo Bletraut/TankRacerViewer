@@ -1,7 +1,5 @@
 ﻿using System;
 using System.Collections.Generic;
-using System.Diagnostics;
-using System.Reflection;
 
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
@@ -312,7 +310,12 @@ namespace ComposableUi
                 }
             }
 
-            return index;
+            // Return right character.
+            if (tokenIndex >= Tokens.Count)
+                return index;
+
+            // Return left character.
+            return index - 1;
         }
 
         private void TokenizeIfDirty()

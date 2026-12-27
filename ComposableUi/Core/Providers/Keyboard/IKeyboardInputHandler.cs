@@ -1,11 +1,13 @@
-﻿namespace ComposableUi
+﻿using Microsoft.Xna.Framework.Input;
+
+namespace ComposableUi
 {
     public interface IKeyboardInputHandler
     {
-        public void Handle(IKeyboardInputProvider keyboardInputProvider);
+        public void Handle(IKeyboardInputProvider keyboardInputProvider) { }
 
-        public void OnKeyDown();
+        public void OnKeyDown(Keys key) { }
 
-        public void OnKeyUp();
+        public void OnKeyUp(Keys key) { }
     }
 }

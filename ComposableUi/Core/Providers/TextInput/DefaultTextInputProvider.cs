@@ -8,12 +8,12 @@ namespace ComposableUi
         IProviderLifecycle,
         IUpdateable
     {
-        public bool HasText => _lastBuffer.Length > 0;
-        public string Text => _lastBuffer.ToString();
+        public bool HasText => _previousBuffer.Length > 0;
+        public string Text => _previousBuffer.ToString();
 
         private readonly GameWindow _gameWindow;
 
-        private StringBuilder _lastBuffer = new();
+        private StringBuilder _previousBuffer = new();
         private StringBuilder _currentBuffer = new();
 
         public DefaultTextInputProvider(GameWindow gameWindow) 
@@ -23,7 +23,7 @@ namespace ComposableUi
 
         void IUpdateable.Update(GameTime gameTime)
         {
-            (_lastBuffer, _currentBuffer) = (_currentBuffer, _lastBuffer);
+            (_previousBuffer, _currentBuffer) = (_currentBuffer, _previousBuffer);
             _currentBuffer.Clear();
         }
 

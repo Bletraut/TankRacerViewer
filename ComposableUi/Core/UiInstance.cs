@@ -351,6 +351,26 @@ namespace ComposableUi
             if (KeyboardInputProvider is null)
                 return;
 
+            var keyboardEvents = KeyboardInputProvider.KeyboardEvents;
+            if (keyboardEvents.Count <= 0)
+                return;
+
+            foreach (var keyboardEvent in keyboardEvents)
+            {
+                foreach (var handler in _keyboardInputHandlers)
+                {
+                    switch(keyboardEvent.Type)
+                    {
+                        case IKeyboardInputProvider.KeyboardEventType.KeyDown:
+                            handler.OnKeyDown(keyboardEvent.Key);
+                            break;
+                        case IKeyboardInputProvider.KeyboardEventType.KeyUp:
+                            handler.OnKeyUp(keyboardEvent.Key);
+                            break;
+                    }
+                }
+            }
+
             foreach (var handler in _keyboardInputHandlers)
                 handler.Handle(KeyboardInputProvider);
         }
