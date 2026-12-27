@@ -348,7 +348,7 @@ namespace ComposableUi
 
             var positionOffset = new Vector2()
             {
-                X = _currentOptions.VerticalAlignmentBoundsMode is TextBoundsMode.Typographic 
+                X = _currentOptions.HorizontalAlignmentBoundsMode is TextBoundsMode.Typographic 
                     ? _minTypographicPosition.X 
                     : _minGeometricPosition.X,
                 Y = _currentOptions.VerticalAlignmentBoundsMode is TextBoundsMode.Typographic

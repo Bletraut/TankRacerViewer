@@ -49,9 +49,6 @@ namespace ComposableUi
 
         private int _caretTokenIndex;
 
-        private bool _isTextChanged;
-        private int _lastTokenCount;
-
         private bool _isTextInputBoundsActive;
 
         public TextInputElement(string text = default,
@@ -175,14 +172,6 @@ namespace ComposableUi
             if (excludeChildren)
                 return;
 
-            if (!_isTextChanged)
-                return;
-
-            _isTextChanged = false;
-
-            var tokenDelta = TextElement.Tokens.Count - _lastTokenCount;
-            _caretTokenIndex += tokenDelta;
-
             var characterIndex = TextElement.FindNearestCharacterIndex(_caretTokenIndex);
             if (characterIndex < 0)
                 return;
@@ -278,28 +267,25 @@ namespace ComposableUi
                 : BuiltInSprite.TextField;
         }
 
+        void ITextInputHandler.OnTextInput(string text)
+        {
+            if (!_pointerInputHandler.IsFocused)
+                return;
+
+            var oldTokenCount = TextElement.Tokens.Count;
+
+            _stringBuilder.Insert(TokenIndexToTextOffset(_caretTokenIndex), text);
+            TextElement.Text = _stringBuilder.ToString();
+
+            _caretTokenIndex += TextElement.Tokens.Count - oldTokenCount;
+        }
+
         void IKeyboardInputHandler.OnKeyDown()
         {
         }
 
         void IKeyboardInputHandler.OnKeyUp()
         {
-        }
-
-        void ITextInputHandler.OnTextInput(string text)
-        {
-            if (!_pointerInputHandler.IsFocused)
-                return;
-
-            if (!_isTextChanged)
-            {
-                _isTextChanged = true;
-                _lastTokenCount = TextElement.Tokens.Count;
-            }
-
-            _stringBuilder.Insert(TokenIndexToTextOffset(_caretTokenIndex), text);
-
-            TextElement.Text = _stringBuilder.ToString();
         }
     }
 }
