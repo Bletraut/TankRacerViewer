@@ -83,10 +83,10 @@ namespace ComposableUi
             for (int i = 0; i < tokens.Count; i++)
             {
                 var token = tokens[i];
-                switch (token.TokenType)
+                switch (token.Type)
                 {
                     case TokenType.LetterOrDigit or TokenType.Symbol or TokenType.Whitespace:
-                        var isWhitespace = token.TokenType is TokenType.Whitespace;
+                        var isWhitespace = token.Type is TokenType.Whitespace;
                         var skipLeadingWhitespace = isWhitespace
                             && !_currentOptions.PreserveWhitespace
                             && !isNewParagraph
@@ -148,7 +148,7 @@ namespace ComposableUi
                         _characters.Add(new RichTextCharacter()
                         {
                             TokenIndex = i,
-                            TokenType = token.TokenType,
+                            TokenType = token.Type,
                             FontTexture = spriteFont.Texture,
                             Glyph = glyph,
                         });
@@ -173,7 +173,7 @@ namespace ComposableUi
                         _characters.Add(new RichTextCharacter()
                         {
                             TokenIndex = i,
-                            TokenType = token.TokenType,
+                            TokenType = token.Type,
                             FontTexture = spriteFont.Texture
                         });
                         _currentLine.Length++;
@@ -230,13 +230,15 @@ namespace ComposableUi
                 return;
 
             var newLength = length;
+            var startIndex = _characters.Count - _currentLine.Length;
+
             if (!_currentOptions.PreserveWhitespace)
             {
                 var minWhitespaceIndex = int.MaxValue;
                 var maxWhitespaceIndex = int.MinValue;
                 for (var i = 0; i < length; i++)
                 {
-                    var index = _characters.Count - _currentLine.Length + length - i - 1;
+                    var index = startIndex + length - i - 1;
                     var character = _characters[index];
 
                     if (character.TokenType is TokenType.LineBreak)
@@ -258,7 +260,7 @@ namespace ComposableUi
                     _currentLine.WhitespaceCount -= count;
                 }
             }
-            _lines.Add(new RichTextLine(newLength, _currentLine.WhitespaceCount,
+            _lines.Add(new RichTextLine(startIndex, newLength, _currentLine.WhitespaceCount,
                 isJustifiable, Vector2.Zero, Vector2.Zero));
 
             _currentLine.Length -= length;
@@ -425,7 +427,12 @@ namespace ComposableUi
                     _characters[characterIndex] = character with
                     {
                         Position = position,
-                        Width = width
+                        Width = width,
+                        BoundingRectangle = new Rectangle()
+                        {
+                            Location = position.ToPoint(),
+                            Size = new Point((int)width, character.Glyph.BoundsInTexture.Size.Y)
+                        }
                     };
 
                     var addAdditionWhitespaceWidth = isJustified

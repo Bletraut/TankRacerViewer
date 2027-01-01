@@ -280,6 +280,33 @@ namespace ComposableUi
             return new RichTextCharacterLocation(currentCharacter.Index, true);
         }
 
+        public RichTextCharacterLocation FindNearestCharacterLocation(int lineIndex, int pointX)
+        {
+            pointX -= _lastBoundingRectangle.X;
+
+            var line = Lines[lineIndex];
+            var characters = Characters;
+
+            var previousCharacterCenterX = int.MinValue;
+            for (var i = 0; i < line.Length; i++)
+            {
+                var characterIndex = line.CharacterStartIndex + i;
+                ref readonly var currentCharacter = ref characters[characterIndex];
+
+                var currentCharacterCenterX = currentCharacter.BoundingRectangle.Center.X;
+
+                var isPointWithinCharacter = pointX > previousCharacterCenterX
+                    && pointX <= currentCharacterCenterX;
+                if (isPointWithinCharacter)
+                    return new RichTextCharacterLocation(characterIndex, false);
+
+                previousCharacterCenterX = currentCharacterCenterX;
+            }
+
+            var lastCharacterIndex = line.CharacterStartIndex + line.Length - 1;
+            return new RichTextCharacterLocation(lastCharacterIndex, true);
+        }
+
         public int FindNearestCharacterIndex(int tokenIndex)
         {
             var characters = _textLayout.Characters;
@@ -365,7 +392,7 @@ namespace ComposableUi
             _spriteDrawCommands.Clear();
             _selectionDrawCommands.Clear();
 
-            var position = _lastBoundingRectangle.Location.ToVector2();
+            var position = _lastBoundingRectangle.Location;
 
             var characterIndex = 0;
             var characters = _textLayout.Characters;
@@ -381,11 +408,8 @@ namespace ComposableUi
                 {
                     ref readonly var character = ref characters[characterIndex];
 
-                    var destinationRectangle = new Rectangle()
-                    {
-                        Location = (character.Position + position).ToPoint(),
-                        Size = new Point((int)character.Width, character.Glyph.BoundsInTexture.Size.Y)
-                    };
+                    var destinationRectangle = character.BoundingRectangle;
+                    destinationRectangle.Location += position;
 
                     var index = _tokens[character.TokenIndex].StartIndex;
                     var isSelected = index >= SelectionStart

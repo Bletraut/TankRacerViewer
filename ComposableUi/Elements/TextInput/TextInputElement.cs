@@ -51,7 +51,9 @@ namespace ComposableUi
         private int _selectionFocusTokenIndex;
 
         private int _caretTokenIndex;
+        private int _anchorCaretTokenIndex;
 
+        private bool _isTextInputBoundsPressed;
         private bool _isTextInputBoundsActive;
 
         public TextInputElement(string text = default,
@@ -112,8 +114,11 @@ namespace ComposableUi
             _pointerInputHandler.PointerLeave += OnPointerLeave;
 
             _pointerInputHandler.PointerDown += OnPointerDown;
+            _pointerInputHandler.PointerUp += OnPointerUp;
 
             _pointerInputHandler.FocusChanged += OnFocusChanged;
+
+            RefreshCaretVisibility();
         }
 
         private bool IsPointInsideTextInputBounds(Point point)
@@ -170,6 +175,28 @@ namespace ComposableUi
                 : _stringBuilder.Length;
         }
 
+        private bool TryFindNextNonWordBreakTokenIndex(int startTokenIndex, bool searchBackward,
+            out int nextTokenIndex)
+        {
+            nextTokenIndex = startTokenIndex;
+
+            var tokens = TextElement.Tokens;
+
+            while (true)
+            {
+                nextTokenIndex += searchBackward ? -1 : 1;
+                
+                var isOutOfRange = nextTokenIndex < 0 || nextTokenIndex >= tokens.Count;
+                if (isOutOfRange)
+                    return false;
+
+                if (tokens[nextTokenIndex].Type is not TokenType.WordBreak)
+                    break;
+            }
+
+            return true;
+        }
+
         private void InsertText(string text)
         {
             var oldTokenCount = TextElement.Tokens.Count;
@@ -178,6 +205,7 @@ namespace ComposableUi
             TextElement.Text = _stringBuilder.ToString();
 
             _caretTokenIndex += TextElement.Tokens.Count - oldTokenCount;
+            _anchorCaretTokenIndex = _caretTokenIndex;
         }
 
         private bool RemoveSelectedTextAndResetSelection()
@@ -203,7 +231,10 @@ namespace ComposableUi
             TextElement.Text = _stringBuilder.ToString();
 
             if (!isAnchorBeforeFocus)
+            {
                 _caretTokenIndex += TextElement.Tokens.Count - oldTokensCount;
+                _anchorCaretTokenIndex = _caretTokenIndex;
+            }
 
             _selectionAnchorTokenIndex = _caretTokenIndex;
             _selectionFocusTokenIndex = _selectionAnchorTokenIndex;
@@ -248,8 +279,9 @@ namespace ComposableUi
             if (selectAll)
             {
                 _caretTokenIndex = 0;
+                _anchorCaretTokenIndex = _caretTokenIndex;
 
-                _selectionAnchorTokenIndex = 0;
+                _selectionAnchorTokenIndex = _caretTokenIndex;
                 _selectionFocusTokenIndex = TextElement.Tokens.Count;
 
                 RefreshTextSelection();
@@ -262,7 +294,7 @@ namespace ComposableUi
         {
             if (pointerEvent.IsPrimaryButtonPressed)
             {
-                if (_isTextInputBoundsActive)
+                if (_isTextInputBoundsPressed)
                 {
                     var characters = TextElement.Characters;
                     if (characters.Length <= 0)
@@ -299,19 +331,25 @@ namespace ComposableUi
         private void OnPointerDown(PointerInputHandlerElement sender,
             PointerEvent pointerEvent)
         {
-            _isTextInputBoundsActive = IsPointInsideTextInputBounds(pointerEvent.Position);
-            if (!_isTextInputBoundsActive)
+            _isTextInputBoundsPressed = IsPointInsideTextInputBounds(pointerEvent.Position);
+            if (!_isTextInputBoundsPressed)
                 return;
+
+            _isTextInputBoundsActive |= _isTextInputBoundsPressed;
 
             var characters = TextElement.Characters;
             if (characters.Length <= 0)
             {
                 _caretTokenIndex = 0;
-                _selectionAnchorTokenIndex = 0;
-                _selectionFocusTokenIndex = 0;
+                _anchorCaretTokenIndex = _caretTokenIndex;
+
+                _selectionAnchorTokenIndex = _caretTokenIndex;
+                _selectionFocusTokenIndex = _selectionAnchorTokenIndex;
 
                 RefreshTextSelection();
+
                 RefreshCaretVisibility();
+                CaretElement.ResetBlink(true);
 
                 return;
             }
@@ -327,6 +365,7 @@ namespace ComposableUi
                 tokenIndex++;
 
             _caretTokenIndex = tokenIndex;
+            _anchorCaretTokenIndex = _caretTokenIndex;
 
             _selectionAnchorTokenIndex = _caretTokenIndex;
             _selectionFocusTokenIndex = _selectionAnchorTokenIndex;
@@ -335,14 +374,26 @@ namespace ComposableUi
 
             RefreshCaretPositionAndSize(character, shouldMoveToTrailingPosition);
             RefreshCaretVisibility();
+            CaretElement.ResetBlink(true);
+        }
+
+        private void OnPointerUp(PointerInputHandlerElement sender,
+            PointerEvent pointerEvent)
+        {
+            _isTextInputBoundsPressed = false;
         }
 
         private void OnFocusChanged(PointerInputHandlerElement sender,
             PointerFocusEvent pointerEvent)
         {
+            if (!pointerEvent.IsFocused)
+                _isTextInputBoundsActive = false;
+
             ScrollView.Background.SpriteSource = pointerEvent.IsFocused
                 ? BuiltInSprite.ActiveTextField
                 : BuiltInSprite.TextField;
+
+            RefreshCaretVisibility();
         }
 
         void ITextInputHandler.OnTextInput(string text)
@@ -359,7 +410,9 @@ namespace ComposableUi
             InsertText(text);
 
             RefreshTextSelection();
+
             RefreshCaretVisibility();
+            CaretElement.ResetBlink(true);
         }
 
         void IKeyboardInputHandler.OnKeyDown(Keys key)
@@ -368,6 +421,7 @@ namespace ComposableUi
                 return;
 
             var tokens = TextElement.Tokens;
+            var characters = TextElement.Characters;
 
             var shouldRemoveCharacter = key is Keys.Back or Keys.Delete;
             if (shouldRemoveCharacter)
@@ -386,55 +440,119 @@ namespace ComposableUi
                 if (!canRemoveCharacter)
                     return;
 
-                do
+                if (!TryFindNextNonWordBreakTokenIndex(_selectionAnchorTokenIndex, !isDeleteKeyPressed,
+                    out _selectionFocusTokenIndex))
                 {
-                    _selectionFocusTokenIndex += isDeleteKeyPressed ? 1 : -1;
+                    _selectionFocusTokenIndex = isDeleteKeyPressed 
+                        ? tokens.Count - 1 
+                        : 0;
                 }
-                while (_selectionFocusTokenIndex > 0
-                    && _selectionFocusTokenIndex < tokens.Count
-                    && tokens[_selectionFocusTokenIndex].Length <= 0);
 
                 RemoveSelectedTextAndResetSelection();
 
                 RefreshTextSelection();
+
                 RefreshCaretVisibility();
+                CaretElement.ResetBlink(true);
             }
+
+            int? nextCharacterIndex = null;
 
             var shouldMoveCaret = key is Keys.Left or Keys.Right;
             if (shouldMoveCaret)
             {
-                var isLeftKeyPressed = key is Keys.Left;
+                var isRightKeyPressed = key is Keys.Right;
 
                 int nextCaretTokenIndex;
                 if (HasSelection)
                 {
-                    nextCaretTokenIndex = isLeftKeyPressed
-                        ? Math.Min(_selectionAnchorTokenIndex, _selectionFocusTokenIndex)
-                        : Math.Max(_selectionAnchorTokenIndex, _selectionFocusTokenIndex);
+                    nextCaretTokenIndex = isRightKeyPressed
+                        ? Math.Max(_selectionAnchorTokenIndex, _selectionFocusTokenIndex)
+                        : Math.Min(_selectionAnchorTokenIndex, _selectionFocusTokenIndex);
                 }
-                else
+                else if (!TryFindNextNonWordBreakTokenIndex(_caretTokenIndex, !isRightKeyPressed,
+                    out nextCaretTokenIndex))
                 {
-                    nextCaretTokenIndex = _caretTokenIndex + (isLeftKeyPressed ? -1 : 1);
+                    nextCaretTokenIndex = isRightKeyPressed
+                        ? tokens.Count
+                        : 0;
                 }
-                var nextCharacterIndex = TextElement.FindNearestCharacterIndex(nextCaretTokenIndex);
+                nextCharacterIndex = TextElement.FindNearestCharacterIndex(nextCaretTokenIndex);
                 if (nextCharacterIndex < 0)
                     return;
 
-                var characters = TextElement.Characters;
-
                 _caretTokenIndex = nextCaretTokenIndex;
+                _anchorCaretTokenIndex = _caretTokenIndex;
+            }
+
+            shouldMoveCaret = key is Keys.Up or Keys.Down;
+            if (shouldMoveCaret)
+            {
+                var isUpKeyPressed = key is Keys.Up;
 
                 _selectionAnchorTokenIndex = _caretTokenIndex;
                 _selectionFocusTokenIndex = _selectionAnchorTokenIndex;
 
                 RefreshTextSelection();
 
-                ref readonly var character = ref characters[nextCharacterIndex];
-                var isTrailing = _caretTokenIndex >= tokens.Count;
+                var anchorCharacterIndex = TextElement.FindNearestCharacterIndex(_anchorCaretTokenIndex);
+                if (anchorCharacterIndex < 0)
+                    return;
 
-                RefreshCaretPositionAndSize(character, isTrailing);
-                RefreshCaretVisibility();
+                var currentCharacterIndex = TextElement.FindNearestCharacterIndex(_caretTokenIndex);
+                if (currentCharacterIndex < 0)
+                    return;
+
+                var lines = TextElement.Lines;
+
+                ref readonly var anchorCharacter = ref characters[anchorCharacterIndex];
+                ref readonly var currentCharacter = ref characters[currentCharacterIndex];
+                var nextLineIndex = currentCharacter.LineIndex;
+
+                int nextCaretTokenIndex;
+
+                switch (isUpKeyPressed)
+                {
+                    // Move to start.
+                    case true when nextLineIndex <= 0:
+                        nextCaretTokenIndex = 0;
+                        break;
+                    // Move to end.
+                    case false when nextLineIndex >= lines.Length - 1:
+                        nextCaretTokenIndex = tokens.Count;
+                        break;
+                    // Move to next line.
+                    default:
+                        nextLineIndex += isUpKeyPressed ? -1 : 1;
+
+                        var pointX = anchorCharacter.BoundingRectangle.Center.X + TextElement.BoundingRectangle.X;
+                        var characterLocation = TextElement.FindNearestCharacterLocation(nextLineIndex, pointX);
+
+                        nextCaretTokenIndex = characters[characterLocation.CharacterIndex].TokenIndex;
+                        break;
+                }
+
+                nextCharacterIndex = TextElement.FindNearestCharacterIndex(nextCaretTokenIndex);
+                if (nextCharacterIndex < 0)
+                    return;
+
+                _caretTokenIndex = nextCaretTokenIndex;
             }
+
+            if (!nextCharacterIndex.HasValue)
+                return;
+
+            _selectionAnchorTokenIndex = _caretTokenIndex;
+            _selectionFocusTokenIndex = _selectionAnchorTokenIndex;
+
+            RefreshTextSelection();
+
+            ref readonly var character = ref characters[nextCharacterIndex.Value];
+            var isTrailing = _caretTokenIndex >= tokens.Count;
+
+            RefreshCaretPositionAndSize(character, isTrailing);
+            RefreshCaretVisibility();
+            CaretElement.ResetBlink(true);
         }
     }
 }

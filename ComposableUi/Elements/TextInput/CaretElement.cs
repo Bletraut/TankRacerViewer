@@ -14,8 +14,8 @@ namespace ComposableUi
 
         public float BlinkInterval { get; set; }
 
-        private bool _isVisible;
         private float _blinkTime;
+        private bool _isVisible;
 
         public CaretElement(Vector2? size = default,
             Color? color = default,
@@ -28,8 +28,9 @@ namespace ComposableUi
             Pivot = Alignment.TopLeft;
         }
 
-        public void ResetBlinkTimer()
+        public void ResetBlink(bool isVisible)
         {
+            _isVisible = isVisible;
             _blinkTime = 0;
         }
 
