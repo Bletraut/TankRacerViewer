@@ -510,16 +510,19 @@ namespace ComposableUi
                 var nextLineIndex = currentCharacter.LineIndex;
 
                 int nextCaretTokenIndex;
+                int? nextAnchorCaretTokenIndex = null;
 
                 switch (isUpKeyPressed)
                 {
                     // Move to start.
                     case true when nextLineIndex <= 0:
                         nextCaretTokenIndex = 0;
+                        nextAnchorCaretTokenIndex = nextCaretTokenIndex;
                         break;
                     // Move to end.
                     case false when nextLineIndex >= lines.Length - 1:
                         nextCaretTokenIndex = tokens.Count;
+                        nextAnchorCaretTokenIndex = nextCaretTokenIndex;
                         break;
                     // Move to next line.
                     default:
@@ -537,6 +540,8 @@ namespace ComposableUi
                     return;
 
                 _caretTokenIndex = nextCaretTokenIndex;
+                if (nextAnchorCaretTokenIndex.HasValue)
+                    _anchorCaretTokenIndex = nextAnchorCaretTokenIndex.Value;
             }
 
             if (!nextCharacterIndex.HasValue)
